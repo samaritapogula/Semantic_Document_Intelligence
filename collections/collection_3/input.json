@@ -6,8 +6,6 @@
     "task": "extract and summarize key learning objectives from business analysis syllabi"
   },
   "documents": [
-    { "filename": "IQBBA CFLBA Syllabus v. 3.0.pdf" },
-    { "filename": "ba-foundation-syllabus.pdf" },
-    { "filename": "bcs-professional-certificate-in-agile-business-analysis.pdf" }
+    { "filename": "IQBBA CFLBA Syllabus v. 3.0.pdf" }
   ]
 }
