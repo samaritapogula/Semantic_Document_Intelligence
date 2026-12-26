@@ -190,6 +190,8 @@ def read_pdf(path):
                 "part_page": part["page"],
                 "text": join_lines(part["text"])
             })
+    if not result:
+        raise ValueError(f"no section with at least {MIN_SECTION_WORDS} words")
     return result
 
 
