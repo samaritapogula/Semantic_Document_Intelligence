@@ -1,113 +1,46 @@
 #!/usr/bin/env python3
-"""Measureper-collection latency and process memory."""
+"""Measure time per collection and peak memory. Linux and macOS only."""
 
-from __future__ import annotations
-
-import argparse
-import os
+import json
+import platform
 import resource
 import sys
 import time
-from pathlib import Path
 
-import fitz
-from sentence_transformers import SentenceTransformer
-
-def max_rss_mb() -> float:
-    """
-    Return peak resident memory usage in MB.
-
-    Platform differences for ru_maxrss:
-    - macOS reports bytes
-    - Linux reports kilobytes
-
-    Windows is not supported because ru_maxrss semantics differ.
-    """
-
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-
-    if sys.platform == "darwin":
-        # macOS: bytes -> MB
-        return rss / (1024 * 1024)
-
-    elif sys.platform.startswith("linux"):
-        # Linux: KB -> MB
-        return rss / 1024
-
-    else:
-        raise NotImplementedError(
-            f"RSS measurement not supported on platform: {sys.platform}"
-        )
+import pymupdf
+from evaluate_retrieval import ROOT, print_table
+from retrieval_pipeline import load_model, process_collection
 
 
-def pdf_folder(collection: Path) -> Path:
-    for name in ("PDFs", "pdf"):
-        candidate = collection / name
-        if candidate.exists():
-            return candidate
-    raise FileNotFoundError(f"No PDF folder found in {collection}")
+def peak_memory_mb():
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / (1024 * 1024 if sys.platform == "darwin" else 1024)  # macOS reports bytes, Linux kilobytes
 
 
-def count_pages(collection: Path) -> tuple[int, int]:
-    folder = pdf_folder(collection)
-    pdfs = sorted(folder.glob("*.pdf"))
-    pages = 0
-    for pdf in pdfs:
-        with fitz.open(pdf) as doc:
-            pages += doc.page_count
-    return len(pdfs), pages
+def count_pages(path):
+    with pymupdf.open(path) as doc:
+        return doc.page_count
 
 
-def print_table(headers: list[str], rows: list[list[str]]) -> None:
-    print("| " + " | ".join(headers) + " |")
-    print("| " + " | ".join(["---"] * len(headers)) + " |")
-    for row in rows:
-        print("| " + " | ".join(row) + " |")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--semantic-weight", type=float, default=0.7)
-    parser.add_argument("--keyword-weight", type=float, default=0.3)
-    args = parser.parse_args()
-
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")
-    os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-    sys.path.insert(0, str(args.root / "src"))
-    from retrieval_pipeline import process_collection
-
-    model_start = time.perf_counter()
-    model = SentenceTransformer("all-MiniLM-L6-v2")
-    model_load_seconds = time.perf_counter() - model_start
+def main():
+    start = time.perf_counter()
+    model = load_model()
+    load_seconds = time.perf_counter() - start
 
     rows = []
-    collections_root = args.root / "collections"
-    for collection in sorted(collections_root.glob("collection_*")):
-        input_file = collection / "input.json"
-        if not input_file.exists():
-            continue
-        pdf_count, page_count = count_pages(collection)
+    for input_file in sorted((ROOT / "collections").glob("*/input.json")):
         start = time.perf_counter()
-        process_collection(
-            input_file,
-            semantic_weight=args.semantic_weight,
-            keyword_weight=args.keyword_weight,
-            model=model,
-        )
+        process_collection(input_file, model)
         seconds = time.perf_counter() - start
-        rows.append([
-            collection.name,
-            str(pdf_count),
-            str(page_count),
-            f"{seconds:.2f}s",
-            f"{max_rss_mb():.0f} MB",
-        ])
+        names = {d["filename"] for d in json.loads(input_file.read_text(encoding="utf-8"))["documents"]}
+        pages = [count_pages(p) for p in input_file.parent.rglob("*.pdf") if p.name in names]
+        rows.append([input_file.parent.name, str(len(pages)), str(sum(pages)), f"{seconds:.2f}s", f"{peak_memory_mb():.0f} MB"])
 
-    print(f"Model load time: {model_load_seconds:.2f}s")
-    print_table(["Collection", "PDFs", "Pages", "Processing time", "Peak RSS"], rows)
-    return 0
+    print(f"Machine: {platform.platform()}, Python {platform.python_version()}")
+    print(f"Model load time: {load_seconds:.2f}s")
+    print()
+    print_table(["Collection", "PDFs", "Pages", "Processing time", "Peak memory so far"], rows)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
