@@ -1,146 +1,91 @@
 #!/usr/bin/env python3
-"""Evaluate retrieval outputs and scoring-weight ablations."""
+"""Score the ranking against evaluation/queries.json, for several scoring weights and for random picks."""
 
-from __future__ import annotations
-
-import argparse
 import json
-import os
+import random
 import sys
 from pathlib import Path
 
-from sentence_transformers import SentenceTransformer
-
-
-GROUND_TRUTH = {
-    "collection_1": {
-        ("sump_guidelines_2019_interactive_document_1.pdf", "Urban Mobility Plans"),
-        ("Final-version-Public-Transport-Declaration-Barcelona-FINAL.pdf", "We, the representatives of major European cities and public transport organisations, have"),
-        ("Final-version-Public-Transport-Declaration-Barcelona-FINAL.pdf", "On the supply industry to further  develop innovation in public transport"),
-        ("sump_guidelines_2019_interactive_document_1.pdf", "European learning programme for cities"),
-        ("UITP-EU-Political-priorities.pdf", "FOR THE LEGISLATIVE TERM 2024-2029"),
-    },
-    "collection_2": {
-        ("CourseBased_SLOmodules.pdf", "Benander created this set of modules so"),
-        ("CourseBased_SLOmodules.pdf", "Student Learning Outcomes and Activities"),
-        ("Course-Learning-Objectives-guide-2018.pdf", "Sample Verbs to Utilize*"),
-        ("COE Writing Learning Objectives2023.pdf", "Compare, Correlate, Criticize, Discern, Deduce, Designate,"),
-        ("COE Writing Learning Objectives2023.pdf", "Learning objectives (also called  \u201clearning outcomes\u201d  or  \u201clearning targets \u201d) are specific,"),
-    },
-    "collection_3": {
-        ("IQBBA CFLBA Syllabus v. 3.0.pdf", "Introduction to this Syllabus"),
-        ("IQBBA CFLBA Syllabus v. 3.0.pdf", "Table of Contents"),
-    },
-}
-
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from retrieval_pipeline import embed_parts, load_model, read_documents, score_parts, select_sections
 
 WEIGHTS = {
-    "keyword 0/100": (0.0, 1.0),
+    "keyword only 0/100": (0.0, 1.0),
     "balanced 50/50": (0.5, 0.5),
     "hybrid 70/30": (0.7, 0.3),
     "semantic-heavy 90/10": (0.9, 0.1),
-    "semantic 100/0": (1.0, 0.0),
+    "semantic only 100/0": (1.0, 0.0),
 }
+DEFAULT = "hybrid 70/30"
+RANDOM_ROUNDS = 200
+K = 5
 
 
-def normalize(item: tuple[str, str]) -> tuple[str, str]:
-    return item[0].strip(), " ".join(item[1].split()).lower()
+def is_relevant(part, relevant_pages):
+    ranges = [r.split("-") for r in relevant_pages.get(part["document"], [])]
+    return any(int(r[0]) <= part["part_page"] <= int(r[-1]) for r in ranges)
 
 
-def section_key(section: dict) -> tuple[str, str]:
-    return normalize((section["document"], section["section_title"]))
+def precision(chosen, relevant_pages, k=K):
+    return sum(is_relevant(part, relevant_pages) for _, part in chosen[:k]) / k
 
 
-def metrics(sections: list[dict], relevant: set[tuple[str, str]], k: int = 5) -> tuple[float, float, int]:
-    relevant_norm = {normalize(item) for item in relevant}
-    top = sections[:k]
-    hits = sum(1 for section in top if section_key(section) in relevant_norm)
-    precision = hits / k
-    recall = hits / len(relevant_norm) if relevant_norm else 0.0
-    return precision, recall, hits
+def mean(values):
+    return sum(values) / len(values)
 
 
-def evaluate_existing(root: Path, k: int) -> list[dict]:
-    rows = []
-    for collection, relevant in GROUND_TRUTH.items():
-        output_path = root / "collections" /collection / "output.json"
-        output = json.loads(output_path.read_text(encoding="utf-8"))
-        precision, recall, hits = metrics(output["extracted_sections"], relevant, k)
-        rows.append({
-            "collection": collection,
-            "variant": "stored output",
-            "precision": precision,
-            "recall": recall,
-            "hits": hits,
-        })
-    return rows
-
-
-def evaluate_ablation(root: Path, k: int) -> list[dict]:
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")
-    os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-    sys.path.insert(0, str(root / "src"))
-    from retrieval_pipeline import process_collection
-
-    model = SentenceTransformer("all-MiniLM-L6-v2")
-    rows = []
-    for variant, (semantic_weight, keyword_weight) in WEIGHTS.items():
-        precisions = []
-        recalls = []
-        hits_total = 0
-        for collection, relevant in GROUND_TRUTH.items():
-            result = process_collection(
-                root /"collections" / collection / "input.json",
-                semantic_weight=semantic_weight,
-                keyword_weight=keyword_weight,
-                top_k=k,
-                model=model,
-            )
-            precision, recall, hits = metrics(result["extracted_sections"], relevant, k)
-            precisions.append(precision)
-            recalls.append(recall)
-            hits_total += hits
-        rows.append({
-            "variant": variant,
-            "precision": sum(precisions) / len(precisions),
-            "recall": sum(recalls) / len(recalls),
-            "hits": hits_total,
-        })
-    return rows
-
-
-def print_table(headers: list[str], rows: list[list[str]]) -> None:
+def print_table(headers, rows):
     print("| " + " | ".join(headers) + " |")
     print("| " + " | ".join(["---"] * len(headers)) + " |")
     for row in rows:
         print("| " + " | ".join(row) + " |")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--k", type=int, default=5)
-    parser.add_argument("--skip-ablation", action="store_true")
-    args = parser.parse_args()
+def main():
+    queries = json.loads((ROOT / "evaluation" / "queries.json").read_text(encoding="utf-8"))
+    model = load_model()
+    rng = random.Random(0)
+    collections = {}
+    results = {name: [] for name in ["random sections", *WEIGHTS]}
+    returned = []
 
-    existing = evaluate_existing(args.root, args.k)
-    print("Existing output evaluation")
+    for query in queries:
+        name = query["collection"]
+        if name not in collections:
+            folder = ROOT / "collections" / name
+            listed = json.loads((folder / "input.json").read_text(encoding="utf-8"))["documents"]
+            parts, skipped = read_documents(folder, [d["filename"] for d in listed])
+            if skipped:
+                raise SystemExit(f"Cannot score: {skipped}")
+            collections[name] = parts, embed_parts(model, parts)
+        parts, vectors = collections[name]
+
+        for variant, weights in WEIGHTS.items():
+            scores = score_parts(parts, vectors, query["role"], query["task"], model, *weights)
+            chosen = select_sections(parts, scores, K)
+            results[variant].append(precision(chosen, query["relevant_pages"]))
+            if variant == DEFAULT:
+                returned += [
+                    [query["role"], "yes" if is_relevant(part, query["relevant_pages"]) else "no",
+                     part["document"], str(part["part_page"]), part["section_title"], f"{score:.4f}"]
+                    for score, part in chosen
+                ]
+        results["random sections"].append(mean([
+            precision(select_sections(parts, [rng.random() for _ in parts], K), query["relevant_pages"])
+            for _ in range(RANDOM_ROUNDS)
+        ]))
+
+    print_table(["Scoring", f"Mean Precision@{K}"], [[name, f"{mean(values):.2f}"] for name, values in results.items()])
+    print()
     print_table(
-        ["Collection", f"Precision@{args.k}", f"Recall@{args.k}", "Hits"],
-        [[row["collection"], f"{row['precision']:.2f}", f"{row['recall']:.2f}", str(row["hits"])] for row in existing],
+        ["Collection", "Role", "Task", f"Precision@{K}", "Random"],
+        [[q["collection"], q["role"], q["task"], f"{score:.2f}", f"{chance:.2f}"]
+         for q, score, chance in zip(queries, results[DEFAULT], results["random sections"])],
     )
-
-    if not args.skip_ablation:
-        print()
-        print("Weight ablation")
-        ablation = evaluate_ablation(args.root, args.k)
-        print_table(
-            ["Scoring variant", f"Mean Precision@{args.k}", f"Mean Recall@{args.k}", "Relevant hits"],
-            [[row["variant"], f"{row['precision']:.2f}", f"{row['recall']:.2f}", str(row["hits"])] for row in ablation],
-        )
-
-    return 0
+    print()
+    print_table(["Role", "Right?", "Document", "Page", "Section", "Score"], returned)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

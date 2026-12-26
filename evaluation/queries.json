@@ -1,0 +1,203 @@
+[
+  {
+    "collection": "collection_1",
+    "role": "Academic Researcher",
+    "task": "Write a literature review on sustainable urban transport in European cities.",
+    "rule": "The page states a finding, definition, benefit, country status or policy position on sustainable urban transport in Europe. Covers, contents, signatures, annexes, project methods and how-to task lists do not count.",
+    "relevant_pages": {
+      "Final-version-Public-Transport-Declaration-Barcelona-FINAL.pdf": [
+        "2-4"
+      ],
+      "UITP-EU-Political-priorities.pdf": [
+        "1-9"
+      ],
+      "SUMP_state-of-the-art_of_report.pdf": [
+        "10-16",
+        "18-30",
+        "39-40"
+      ],
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "6",
+        "8-20",
+        "25-30"
+      ]
+    }
+  },
+  {
+    "collection": "collection_1",
+    "role": "City Transport Planner",
+    "task": "Plan how citizens and stakeholders take part in making a mobility plan",
+    "rule": "The page explains or shows how to choose, involve or consult citizens or stakeholders.",
+    "relevant_pages": {
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "13",
+        "43-51",
+        "72",
+        "85-90",
+        "112-113",
+        "137-139",
+        "157-159"
+      ]
+    }
+  },
+  {
+    "collection": "collection_1",
+    "role": "City Finance Officer",
+    "task": "Find funding and financing sources for urban transport measures",
+    "rule": "The page discusses where money for urban transport comes from, or how to plan its financing.",
+    "relevant_pages": {
+      "Final-version-Public-Transport-Declaration-Barcelona-FINAL.pdf": [
+        "3-4"
+      ],
+      "UITP-EU-Political-priorities.pdf": [
+        "5"
+      ],
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "56",
+        "130-134",
+        "140-142"
+      ]
+    }
+  },
+  {
+    "collection": "collection_1",
+    "role": "Public Health Officer",
+    "task": "Explain how urban transport affects health, air quality, noise and road safety",
+    "rule": "The page describes effects on health, clean air, noise or road safety, or a goal or example about them.",
+    "relevant_pages": {
+      "UITP-EU-Political-priorities.pdf": [
+        "7-9"
+      ],
+      "SUMP_state-of-the-art_of_report.pdf": [
+        "14"
+      ],
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "15",
+        "92",
+        "95",
+        "102"
+      ]
+    }
+  },
+  {
+    "collection": "collection_1",
+    "role": "Monitoring Officer",
+    "task": "Set indicators and targets and monitor the progress of a mobility plan",
+    "rule": "The page explains or shows indicators, targets, monitoring or evaluation of a plan or its measures.",
+    "relevant_pages": {
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "14",
+        "96-103",
+        "122-125",
+        "150",
+        "154-157"
+      ]
+    }
+  },
+  {
+    "collection": "collection_1",
+    "role": "National Policy Adviser",
+    "task": "Compare national rules and guidance for sustainable urban mobility plans across European countries",
+    "rule": "The page describes national or regional rules, guidance or support for mobility plans, or how countries compare.",
+    "relevant_pages": {
+      "SUMP_state-of-the-art_of_report.pdf": [
+        "18-30",
+        "39-40"
+      ],
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "26-30",
+        "56"
+      ]
+    }
+  },
+  {
+    "collection": "collection_1",
+    "role": "Training Manager",
+    "task": "Design a training programme for urban mobility planners",
+    "rule": "The page describes skills or training that planners need, or a training or learning programme for them.",
+    "relevant_pages": {
+      "SUMP_state-of-the-art_of_report.pdf": [
+        "31-38",
+        "41"
+      ],
+      "sump_guidelines_2019_interactive_document_1.pdf": [
+        "36-38",
+        "65-66",
+        "163"
+      ]
+    }
+  },
+  {
+    "collection": "collection_2",
+    "role": "Educational Content Developer",
+    "task": "summarize course objectives and learning outcomes from syllabus PDFs",
+    "rule": "The page explains what learning objectives or outcomes are, how to word them, or gives examples. Blank worksheets do not count.",
+    "relevant_pages": {
+      "Course-Learning-Objectives-guide-2018.pdf": [
+        "1-2"
+      ],
+      "CourseBased_SLOmodules.pdf": [
+        "1",
+        "8",
+        "10-12",
+        "14",
+        "16-17",
+        "20"
+      ]
+    }
+  },
+  {
+    "collection": "collection_2",
+    "role": "College Teacher",
+    "task": "Choose assessments that show whether students reached the learning outcomes",
+    "rule": "The page explains or shows how to assess students or match assessments to outcomes. Blank worksheets do not count.",
+    "relevant_pages": {
+      "CourseBased_SLOmodules.pdf": [
+        "5-6",
+        "16-17",
+        "19-20",
+        "22"
+      ]
+    }
+  },
+  {
+    "collection": "collection_3",
+    "role": "Business Analyst",
+    "task": "extract and summarize key learning objectives from business analysis syllabi",
+    "rule": "The page is part of a chapter's full list of learning objectives, or explains the learning objectives or their levels.",
+    "relevant_pages": {
+      "IQBBA CFLBA Syllabus v. 3.0.pdf": [
+        "7-8",
+        "14-15",
+        "23-24",
+        "31-33",
+        "46",
+        "52-53"
+      ]
+    }
+  },
+  {
+    "collection": "collection_3",
+    "role": "Junior Business Analyst",
+    "task": "Prepare to identify stakeholders and collect their requirements",
+    "rule": "The page explains how to identify stakeholders or user needs, or how to elicit requirements.",
+    "relevant_pages": {
+      "IQBBA CFLBA Syllabus v. 3.0.pdf": [
+        "20-21",
+        "34-35"
+      ]
+    }
+  },
+  {
+    "collection": "collection_3",
+    "role": "Requirements Manager",
+    "task": "Keep requirements traceable and under control when they change",
+    "rule": "The page explains requirements management, traceability, configuration management or change management.",
+    "relevant_pages": {
+      "IQBBA CFLBA Syllabus v. 3.0.pdf": [
+        "39",
+        "41-43"
+      ]
+    }
+  }
+]

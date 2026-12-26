@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-and-scores:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+      - name: Scores and timing with the real model
+        run: |
+          set -o pipefail
+          { python scripts/evaluate_retrieval.py; echo; python scripts/benchmark.py; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t semantic-document-intelligence .
+      - name: Run without internet, as the README says
+        run: |
+          docker run --rm --network none -v "$(pwd)/collections:/app/collections" semantic-document-intelligence
+          test "$(ls collections/*/output.json | wc -l)" = 3
