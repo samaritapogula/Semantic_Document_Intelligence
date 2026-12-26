@@ -49,7 +49,7 @@ def keyword_score(text, wanted):
 
 def is_heading_like(text):
     starts_well = (text[0].isalpha() and not text[0].islower()) or NUMBERED.match(text)
-    return bool(starts_well) and len(text.split()) <= MAX_HEADING_WORDS and text[-1] not in ".!,;"
+    return bool(starts_well) and len(text.split()) <= MAX_HEADING_WORDS and text[-1] not in ".,;"
 
 
 def generate_dynamic_queries(role: str, task: str):
