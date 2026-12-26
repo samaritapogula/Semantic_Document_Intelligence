@@ -22,12 +22,13 @@ RANDOM_ROUNDS = 200
 K = 5
 
 
-def precision(chosen, relevant_pages, k=K):
-    def is_relevant(part):
-        ranges = [r.split("-") for r in relevant_pages.get(part["document"], [])]
-        return any(int(r[0]) <= part["part_page"] <= int(r[-1]) for r in ranges)
+def is_relevant(part, relevant_pages):
+    ranges = [r.split("-") for r in relevant_pages.get(part["document"], [])]
+    return any(int(r[0]) <= part["part_page"] <= int(r[-1]) for r in ranges)
 
-    return sum(is_relevant(part) for _, part in chosen[:k]) / k
+
+def precision(chosen, relevant_pages, k=K):
+    return sum(is_relevant(part, relevant_pages) for _, part in chosen[:k]) / k
 
 
 def mean(values):
@@ -47,6 +48,7 @@ def main():
     rng = random.Random(0)
     collections = {}
     results = {name: [] for name in ["random sections", *WEIGHTS]}
+    returned = []
 
     for query in queries:
         name = query["collection"]
@@ -61,7 +63,14 @@ def main():
 
         for variant, weights in WEIGHTS.items():
             scores = score_parts(parts, vectors, query["role"], query["task"], model, *weights)
-            results[variant].append(precision(select_sections(parts, scores, K), query["relevant_pages"]))
+            chosen = select_sections(parts, scores, K)
+            results[variant].append(precision(chosen, query["relevant_pages"]))
+            if variant == DEFAULT:
+                returned += [
+                    [query["role"], "yes" if is_relevant(part, query["relevant_pages"]) else "no",
+                     part["document"], str(part["part_page"]), part["section_title"], f"{score:.4f}"]
+                    for score, part in chosen
+                ]
         results["random sections"].append(mean([
             precision(select_sections(parts, [rng.random() for _ in parts], K), query["relevant_pages"])
             for _ in range(RANDOM_ROUNDS)
@@ -74,6 +83,8 @@ def main():
         [[q["collection"], q["role"], q["task"], f"{score:.2f}", f"{chance:.2f}"]
          for q, score, chance in zip(queries, results[DEFAULT], results["random sections"])],
     )
+    print()
+    print_table(["Role", "Right?", "Document", "Page", "Section", "Score"], returned)
 
 
 if __name__ == "__main__":
