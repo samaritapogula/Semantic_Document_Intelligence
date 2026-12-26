@@ -63,6 +63,11 @@ def test_numbered_heading_is_found(tmp_path):
     assert titles(parts) == ["2.1 internal analysis"]
 
 
+def test_heading_may_end_with_an_exclamation_mark(tmp_path):
+    parts = sections(tmp_path, [[(50, 60, "Staff", 16, True), body(90), (50, 130, "Trams need money!", 16, True), body(160)]])
+    assert titles(parts) == ["Staff", "Trams need money!"]
+
+
 def test_section_continues_on_the_next_page(tmp_path):
     parts = sections(tmp_path, [
         [(50, 60, "Funding", 16, True), body(120)],
