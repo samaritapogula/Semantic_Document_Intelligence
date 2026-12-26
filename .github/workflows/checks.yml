@@ -1,0 +1,67 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-and-scores:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+      - name: Scores and timing with the real model
+        run: |
+          set -o pipefail
+          { python scripts/evaluate_retrieval.py; echo; python scripts/benchmark.py; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Temporary, the old program on the new answer key
+        run: |
+          git fetch -q --unshallow
+          cat > /tmp/old.py <<'EOF'
+          """One-off: score the program from before the rewrite on the new answer key."""
+          import json, subprocess, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from evaluate_retrieval import ROOT, load_model, mean
+          old = Path(tempfile.mkdtemp()) / "old_pipeline.py"
+          old.write_text(subprocess.check_output(["git", "show", "f364674:src/retrieval_pipeline.py"], text=True))
+          sys.path.insert(0, str(old.parent))
+          import old_pipeline
+          model = load_model(); model.encode(["warm up"])
+          scores = []
+          for q in json.loads((ROOT / "evaluation/queries.json").read_text()):
+              folder = Path(tempfile.mkdtemp()); source = ROOT / "collections" / q["collection"]
+              (folder / "pdf").symlink_to(source / "pdf", target_is_directory=True)
+              data = json.loads((source / "input.json").read_text())
+              data["persona"]["role"], data["job_to_be_done"]["task"] = q["role"], q["task"]
+              (folder / "input.json").write_text(json.dumps(data))
+              old_pipeline.resolve_pdf_folder = lambda _: folder / "pdf"
+              out = old_pipeline.process_collection(folder / "input.json", model=model)
+              hit = 0
+              for s in out["extracted_sections"]:
+                  for r in q["relevant_pages"].get(s["document"], []):
+                      r = r.split("-"); hit += int(r[0]) <= s["page_number"] <= int(r[-1])
+              scores.append(hit / 5); print(f"| old | {q['role']} | {hit/5:.2f} |")
+          print(f"| old program | mean | {mean(scores):.2f} |")
+          EOF
+          python /tmp/old.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t semantic-document-intelligence .
+      - name: Run without internet, as the README says
+        run: |
+          docker run --rm --network none -v "$(pwd)/collections:/app/collections" semantic-document-intelligence
+          test "$(ls collections/*/output.json | wc -l)" = 3
