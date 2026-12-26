@@ -180,8 +180,9 @@ def test_bad_pdfs_are_skipped_and_reported(tmp_path):
     make_pdf(tmp_path / "pdf" / "good.pdf", [[(50, 60, "Funding", 16, True), body(90), body(110)]])
     make_pdf(tmp_path / "pdf" / "locked.pdf", [[body(90)]], encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="x", owner_pw="y")
     make_pdf(tmp_path / "pdf" / "scanned.pdf", [[]])
+    make_pdf(tmp_path / "pdf" / "tiny.pdf", [[body(90, "Only three words")]])
     (tmp_path / "pdf" / "damaged.pdf").write_bytes(b"not a pdf")
-    names = ["good.pdf", "locked.pdf", "scanned.pdf", "damaged.pdf", "missing.pdf"]
+    names = ["good.pdf", "locked.pdf", "scanned.pdf", "tiny.pdf", "damaged.pdf", "missing.pdf"]
     result = rp.process_collection(make_collection(tmp_path, names), FakeModel())
     assert [s["document"] for s in result["extracted_sections"]] == ["good.pdf"]
     assert [s["document"] for s in result["metadata"]["skipped_documents"]] == names[1:]
